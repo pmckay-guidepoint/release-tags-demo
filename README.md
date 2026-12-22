@@ -29,7 +29,7 @@ The release workflow fails if the commit has no `<release>-rc.*` tag. That is wh
    - Copy its **Deploy Hook** URL (Settings) and its public URL.
 4. **GitHub environments** `ct` and `prod` (Settings, Environments), each with two environment secrets:
    - `RENDER_DEPLOY_HOOK_URL`: that service's deploy hook URL (it contains a key, so keep it secret).
-   - `RENDER_SERVICE_URL`: that service's public URL, for example `https://demo-ct.onrender.com`.
+   - `RENDER_SERVICE_URL` (a variable, not a secret): that service's public URL, for example `https://demo-ct.onrender.com`.
    On `prod` you can add yourself as a required reviewer so each release waits for approval.
 
 Free Render services sleep after 15 minutes without traffic, so the first request after a quiet period is slow. The deploy job waits up to 10 minutes for the service to report the new version.
