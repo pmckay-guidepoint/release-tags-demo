@@ -2,7 +2,10 @@
 
 import json
 import os
+from datetime import UTC, datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+STARTED_AT = datetime.now(UTC).isoformat(timespec="seconds")
 
 
 def build_info() -> dict:
@@ -11,6 +14,7 @@ def build_info() -> dict:
         "version": os.environ.get("APP_VERSION", "dev"),
         "commit": os.environ.get("APP_COMMIT", "unknown"),
         "environment": os.environ.get("APP_ENV", "local"),
+        "started_at": STARTED_AT,
     }
 
 
