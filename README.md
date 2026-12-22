@@ -23,7 +23,7 @@ The release workflow fails if the commit has no `<release>-rc.*` tag. That is wh
 
 1. **Docker Hub token.** In Docker Hub, go to Account settings, Personal access tokens, and create a token with Read & Write.
 2. **Repository settings** (Settings, Secrets and variables, Actions):
-   - Variable `DOCKERHUB_USERNAME`: your Docker Hub username.
+   - Secret `DOCKERHUB_USERNAME`: your Docker Hub username.
    - Secret `DOCKERHUB_TOKEN`: the token from step 1.
 3. **Environments.** Create `ct` and `prod` (Settings, Environments). On `prod` you can add yourself as a required reviewer so each release waits for approval.
 4. **Self-hosted runner** on the machine with Docker (Settings, Actions, Runners, New self-hosted runner). Give it the label `demo` when you run `config.sh` (`--labels demo`). The runner's user must be able to run `docker` and `curl`. The repo is private, which is what makes a self-hosted runner safe to use here. Do not use one on a public repo.

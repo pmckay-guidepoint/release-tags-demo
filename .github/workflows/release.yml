@@ -37,13 +37,13 @@ jobs:
 
       - uses: docker/login-action@v3
         with:
-          username: ${{ vars.DOCKERHUB_USERNAME }}
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
       - uses: docker/setup-buildx-action@v3
 
       - name: Promote the rc image to the release tag
         env:
-          IMAGE: ${{ vars.DOCKERHUB_USERNAME }}/release-tags-demo
+          IMAGE: ${{ secrets.DOCKERHUB_USERNAME }}/release-tags-demo
           RC: ${{ steps.rc.outputs.rc }}
         run: |
           docker buildx imagetools create \
