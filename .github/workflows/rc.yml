@@ -8,6 +8,7 @@ on:
 
 permissions:
   contents: read
+  checks: read
 
 jobs:
   build:
@@ -22,6 +23,19 @@ jobs:
           git fetch origin main
           git merge-base --is-ancestor "$GITHUB_SHA" origin/main \
             || { echo "::error::$GITHUB_REF_NAME is not on main"; exit 1; }
+
+      - name: Require the required checks to have passed on this commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for check in lint test security; do
+            passed=$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/check-runs?check_name=$check" \
+              --jq '[.check_runs[] | select(.conclusion == "success")] | length')
+            if [ "${passed:-0}" -lt 1 ]; then
+              echo "::error::The '$check' check has not passed on $GITHUB_SHA. Fix it on main before tagging."
+              exit 1
+            fi
+          done
 
       - uses: actions/setup-python@v5
         with:

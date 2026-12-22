@@ -1,5 +1,7 @@
 name: CI
 
+# The jobs lint, test and security are the required checks in
+# .github/rulesets/main-protection.json. Renaming a job breaks that ruleset.
 on:
   pull_request:
   push:
@@ -8,7 +10,27 @@ on:
 permissions:
   contents: read
 
+env:
+  TRIVY_DB_REPOSITORY: public.ecr.aws/aquasecurity/trivy-db:2,ghcr.io/aquasecurity/trivy-db:2
+
 jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Ruff lint and format check
+        run: |
+          pip install ruff==0.17.8
+          ruff check .
+          ruff format --check .
+      - name: Hadolint (Dockerfile)
+        uses: hadolint/hadolint-action@v3.3.0
+        with:
+          dockerfile: Dockerfile
+
   test:
     runs-on: ubuntu-latest
     steps:
@@ -20,3 +42,33 @@ jobs:
         run: python -m unittest discover -s app -v
       - name: Build the image (no push)
         run: docker build -t release-tags-demo:ci .
+
+  security:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Bandit (Python static analysis)
+        run: |
+          pip install bandit==1.9.4
+          bandit -q -r app -x app/test_server.py,app/test_demo_gate.py
+      - name: "Trivy: source (vulnerabilities, secrets, misconfiguration)"
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          scan-type: fs
+          scanners: vuln,secret,misconfig
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: "1"
+      - name: Build the image
+        run: docker build -t release-tags-demo:scan .
+      - name: "Trivy: image"
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          scan-type: image
+          image-ref: release-tags-demo:scan
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: "1"

@@ -11,8 +11,8 @@ Run "Roll back prod" with v1.4.0 to go back
 
 | Workflow | Trigger | What it does |
 |---|---|---|
-| `ci.yml` | PR, push to `main` | Unit tests and a Docker build, no push |
-| `rc.yml` | tag `v*.*.*-rc.*` | Checks the commit is on `main`, tests, builds and pushes `user/release-tags-demo:<tag>` (linux/amd64), deploys to CT |
+| `ci.yml` | PR, push to `main` | Three required checks: `lint` (Ruff, Hadolint), `test` (unit tests, image build) and `security` (Bandit, Trivy on source and image). Nothing is pushed |
+| `rc.yml` | tag `v*.*.*-rc.*` | Checks the commit is on `main` and that `lint`, `test` and `security` passed on it, tests, builds and pushes `user/release-tags-demo:<tag>` (linux/amd64), deploys to CT |
 | `release.yml` | tag `v*.*.*` (not rc) | Checks the commit is on `main` and has a matching rc tag, retags that rc image as the release (no rebuild), deploys to prod |
 | `rollback.yml` | manual | Redeploys an earlier release tag to prod |
 | `deploy.yml` | called by the three above | Calls the Render deploy hook with the image, then waits until the service reports that version |
@@ -54,10 +54,15 @@ If QA rejects an rc, fix forward on `main` and create `v1.0.0-rc.2`. Never move 
 
 Actions, "Roll back prod", Run workflow, enter an earlier release tag such as `v1.0.0`. The workflow redeploys that image. The bad tag stays as the record of what was released.
 
+## Rulesets and required checks
+
+`.github/rulesets/` holds importable rulesets that require the three CI checks on `main` and protect `v*` tags. `docs/DEMO.md` has a step-by-step demo, including how to make each check fail on purpose.
+
 ## Run it locally
 
 ```bash
 python -m unittest discover -s app -v
+ruff check . && ruff format --check .
 docker build -t release-tags-demo --build-arg VERSION=local .
 docker run --rm -p 8000:8000 release-tags-demo
 ```

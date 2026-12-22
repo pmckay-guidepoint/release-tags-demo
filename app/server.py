@@ -35,7 +35,8 @@ class Handler(BaseHTTPRequestHandler):
         print(f"{self.address_string()} {format % args}", flush=True)
 
 
-def make_server(host: str = "0.0.0.0", port: int = 8000) -> ThreadingHTTPServer:
+# The service runs in a container, so it must listen on all interfaces.
+def make_server(host: str = "0.0.0.0", port: int = 8000) -> ThreadingHTTPServer:  # nosec B104
     return ThreadingHTTPServer((host, port), Handler)
 
 
