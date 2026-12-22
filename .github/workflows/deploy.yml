@@ -1,6 +1,7 @@
 name: Deploy
 
-# Reusable: runs the container for one environment on the self-hosted runner.
+# Reusable: tells the Render service for one environment to run an image from
+# Docker Hub, then waits until the service reports that version.
 on:
   workflow_call:
     inputs:
@@ -18,23 +19,33 @@ permissions:
 
 jobs:
   deploy:
-    runs-on: [self-hosted, demo]
+    runs-on: ubuntu-latest
     environment: ${{ inputs.environment }}
     concurrency: deploy-${{ inputs.environment }}
     steps:
-      - uses: actions/checkout@v4
-
-      - name: Log in to Docker Hub
-        uses: docker/login-action@v3
-        with:
-          username: ${{ secrets.DOCKERHUB_USERNAME }}
-          password: ${{ secrets.DOCKERHUB_TOKEN }}
-
-      - name: Run the container
+      - name: Ask Render to run the image
         env:
-          ENVIRONMENT: ${{ inputs.environment }}
-          TAG: ${{ inputs.tag }}
-          IMAGE: ${{ secrets.DOCKERHUB_USERNAME }}/release-tags-demo
+          HOOK: ${{ secrets.RENDER_DEPLOY_HOOK_URL }}
+          IMAGE: docker.io/${{ secrets.DOCKERHUB_USERNAME }}/release-tags-demo:${{ inputs.tag }}
         run: |
-          if [ "$ENVIRONMENT" = "ct" ]; then port=8081; else port=8082; fi
-          ./scripts/deploy.sh "demo-$ENVIRONMENT" "$IMAGE:$TAG" "$port" "$ENVIRONMENT"
+          encoded=$(jq -rn --arg v "$IMAGE" '$v|@uri')
+          curl -fsS -X POST "${HOOK}&imgURL=${encoded}" >/dev/null
+          echo "Deploy requested for ${{ inputs.tag }}"
+
+      - name: Wait for the service to report the new version
+        env:
+          SERVICE_URL: ${{ secrets.RENDER_SERVICE_URL }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          # Free services sleep when idle, so the first requests can be slow.
+          for _ in $(seq 1 60); do
+            running=$(curl -fsS --max-time 20 "${SERVICE_URL%/}/" 2>/dev/null | jq -r .version 2>/dev/null || true)
+            if [ "$running" = "$TAG" ]; then
+              echo "Service is running $TAG"
+              exit 0
+            fi
+            echo "Waiting. Service reports: ${running:-no response}"
+            sleep 10
+          done
+          echo "::error::Service did not report $TAG within 10 minutes"
+          exit 1

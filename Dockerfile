@@ -8,11 +8,11 @@ ENV APP_VERSION=${VERSION} \
 
 RUN useradd --system --no-create-home app
 WORKDIR /srv
-COPY app/server.py .
+COPY app/server.py app/healthcheck.py ./
 USER app
 
 EXPOSE 8000
 HEALTHCHECK --interval=10s --timeout=3s --retries=3 \
-  CMD python -c "import urllib.request as u; u.urlopen('http://127.0.0.1:8000/healthz', timeout=2)"
+  CMD ["python", "healthcheck.py"]
 
 CMD ["python", "server.py"]

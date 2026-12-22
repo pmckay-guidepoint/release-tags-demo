@@ -1,34 +1,38 @@
 # release-tags-demo
 
-A small demo of releasing with tags instead of release branches. Devs merge to `main`. QA creates an rc tag to test a commit in CT, then a release tag on the same commit to ship it. GitHub Actions builds the image, pushes it to a personal Docker Hub account and runs it in a container.
+A small demo of releasing with tags instead of release branches. Devs merge to `main`. QA creates an rc tag to test a commit in CT, then a release tag on the same commit to ship it. GitHub Actions builds the image, pushes it to a personal Docker Hub account and tells a free Render web service to run it.
 
 ```
 PR -> main            CI: tests + image build (nothing pushed)
-v1.5.0-rc.1           build, push image, deploy to CT     (container demo-ct, port 8081)
-v1.5.0                promote the rc image, deploy to prod (container demo-prod, port 8082)
+v1.5.0-rc.1           build, push image, deploy to CT   (Render service for ct)
+v1.5.0                promote the rc image, deploy to prod (Render service for prod)
 Run "Roll back prod" with v1.4.0 to go back
 ```
 
 | Workflow | Trigger | What it does |
 |---|---|---|
 | `ci.yml` | PR, push to `main` | Unit tests and a Docker build, no push |
-| `rc.yml` | tag `v*.*.*-rc.*` | Checks the commit is on `main`, tests, builds and pushes `user/release-tags-demo:<tag>`, deploys to CT |
+| `rc.yml` | tag `v*.*.*-rc.*` | Checks the commit is on `main`, tests, builds and pushes `user/release-tags-demo:<tag>` (linux/amd64), deploys to CT |
 | `release.yml` | tag `v*.*.*` (not rc) | Checks the commit is on `main` and has a matching rc tag, retags that rc image as the release (no rebuild), deploys to prod |
 | `rollback.yml` | manual | Redeploys an earlier release tag to prod |
-| `deploy.yml` | called by the three above | Runs the container on the self-hosted runner |
+| `deploy.yml` | called by the three above | Calls the Render deploy hook with the image, then waits until the service reports that version |
 
 The release workflow fails if the commit has no `<release>-rc.*` tag. That is what guarantees prod runs the image QA tested in CT.
 
 ## One-time setup
 
-1. **Docker Hub token.** In Docker Hub, go to Account settings, Personal access tokens, and create a token with Read & Write.
-2. **Repository settings** (Settings, Secrets and variables, Actions):
-   - Secret `DOCKERHUB_USERNAME`: your Docker Hub username.
-   - Secret `DOCKERHUB_TOKEN`: the token from step 1.
-3. **Environments.** Create `ct` and `prod` (Settings, Environments). On `prod` you can add yourself as a required reviewer so each release waits for approval.
-4. **Self-hosted runner** on the machine with Docker (Settings, Actions, Runners, New self-hosted runner). Give it the label `demo` when you run `config.sh` (`--labels demo`). The runner's user must be able to run `docker` and `curl`. The repo is private, which is what makes a self-hosted runner safe to use here. Do not use one on a public repo.
+1. **Docker Hub.** Create a Read & Write access token. After the first push, make the `release-tags-demo` repository **public** (Render pulls it without credentials).
+2. **Repository secrets** (Settings, Secrets and variables, Actions): `DOCKERHUB_USERNAME` and `DOCKERHUB_TOKEN`.
+3. **Two Render web services**, one for CT and one for prod. In Render choose New, Web Service, Existing image, and enter `docker.io/<you>/release-tags-demo:latest` (any tag that exists; the first deploy replaces it). Pick the Free instance type. On each service:
+   - Add the environment variable `APP_ENV` = `ct` or `prod`. The app reports it at `/`.
+   - Set the health check path to `/healthz`.
+   - Copy its **Deploy Hook** URL (Settings) and its public URL.
+4. **GitHub environments** `ct` and `prod` (Settings, Environments), each with two environment secrets:
+   - `RENDER_DEPLOY_HOOK_URL`: that service's deploy hook URL (it contains a key, so keep it secret).
+   - `RENDER_SERVICE_URL`: that service's public URL, for example `https://demo-ct.onrender.com`.
+   On `prod` you can add yourself as a required reviewer so each release waits for approval.
 
-The containers listen on `127.0.0.1` only, so nothing is exposed to the network.
+Free Render services sleep after 15 minutes without traffic, so the first request after a quiet period is slow. The deploy job waits up to 10 minutes for the service to report the new version.
 
 ## Run it
 
@@ -36,10 +40,10 @@ The containers listen on `127.0.0.1` only, so nothing is exposed to the network.
 # After a PR has merged to main:
 git switch main && git pull
 git tag v1.0.0-rc.1 && git push origin v1.0.0-rc.1     # deploys to CT
-curl localhost:8081/                                     # {"version": "v1.0.0-rc.1", "environment": "ct", ...}
+curl https://<ct-service>.onrender.com/                  # {"version": "v1.0.0-rc.1", "environment": "ct", ...}
 
 git tag v1.0.0 && git push origin v1.0.0                 # promotes the same image to prod
-curl localhost:8082/
+curl https://<prod-service>.onrender.com/
 ```
 
 Creating the tag in the GitHub releases page works too: pick or create the tag, choose the commit, label rc tags as pre-releases, and publish.
