@@ -1,0 +1,58 @@
+name: Release tag to production
+
+# A release tag (v1.5.0) on a commit that already has an rc tag promotes that rc
+# image. Nothing is rebuilt: production runs exactly what QA tested.
+on:
+  push:
+    tags:
+      - "v*.*.*"
+      - "!v*.*.*-rc.*"
+
+permissions:
+  contents: read
+
+jobs:
+  promote:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Require the tagged commit to be on main
+        run: |
+          git fetch origin main
+          git merge-base --is-ancestor "$GITHUB_SHA" origin/main \
+            || { echo "::error::$GITHUB_REF_NAME is not on main"; exit 1; }
+
+      - name: Find the rc tag QA tested on this commit
+        id: rc
+        run: |
+          rc=$(git tag --points-at "$GITHUB_SHA" --list "${GITHUB_REF_NAME}-rc.*" | sort -V | tail -n1)
+          if [ -z "$rc" ]; then
+            echo "::error::No ${GITHUB_REF_NAME}-rc.* tag on this commit. Tag an rc first and test it in QA."
+            exit 1
+          fi
+          echo "rc=$rc" >> "$GITHUB_OUTPUT"
+
+      - uses: docker/login-action@v3
+        with:
+          username: ${{ vars.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+      - uses: docker/setup-buildx-action@v3
+
+      - name: Promote the rc image to the release tag
+        env:
+          IMAGE: ${{ vars.DOCKERHUB_USERNAME }}/release-tags-demo
+          RC: ${{ steps.rc.outputs.rc }}
+        run: |
+          docker buildx imagetools create \
+            -t "$IMAGE:$GITHUB_REF_NAME" -t "$IMAGE:latest" "$IMAGE:$RC"
+
+  deploy-production:
+    needs: promote
+    uses: ./.github/workflows/deploy.yml
+    secrets: inherit
+    with:
+      environment: production
+      tag: ${{ github.ref_name }}

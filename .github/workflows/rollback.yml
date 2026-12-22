@@ -1,0 +1,32 @@
+name: Roll back production
+
+# Redeploys an earlier release image. Nothing is rebuilt and no tag is moved.
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Earlier release tag to run, for example v1.4.0
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Only release tags can be rolled back to
+        env:
+          TAG: ${{ inputs.tag }}
+        run: |
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] \
+            || { echo "::error::'$TAG' is not a release tag like v1.4.0"; exit 1; }
+
+  rollback:
+    needs: check
+    uses: ./.github/workflows/deploy.yml
+    secrets: inherit
+    with:
+      environment: production
+      tag: ${{ inputs.tag }}

@@ -1,0 +1,6 @@
+.git
+.github
+scripts
+app/test_server.py
+**/__pycache__
+README.md
