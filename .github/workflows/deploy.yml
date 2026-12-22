@@ -5,7 +5,7 @@ on:
   workflow_call:
     inputs:
       environment:
-        description: qa or production
+        description: ct or prod
         required: true
         type: string
       tag:
@@ -36,5 +36,5 @@ jobs:
           TAG: ${{ inputs.tag }}
           IMAGE: ${{ vars.DOCKERHUB_USERNAME }}/release-tags-demo
         run: |
-          if [ "$ENVIRONMENT" = "qa" ]; then port=8081; else port=8082; fi
+          if [ "$ENVIRONMENT" = "ct" ]; then port=8081; else port=8082; fi
           ./scripts/deploy.sh "demo-$ENVIRONMENT" "$IMAGE:$TAG" "$port" "$ENVIRONMENT"

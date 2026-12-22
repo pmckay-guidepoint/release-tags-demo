@@ -1,4 +1,4 @@
-name: Roll back production
+name: Roll back prod
 
 # Redeploys an earlier release image. Nothing is rebuilt and no tag is moved.
 on:
@@ -28,5 +28,5 @@ jobs:
     uses: ./.github/workflows/deploy.yml
     secrets: inherit
     with:
-      environment: production
+      environment: prod
       tag: ${{ inputs.tag }}

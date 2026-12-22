@@ -1,6 +1,6 @@
-name: rc tag to QA
+name: rc tag to CT
 
-# An rc tag (v1.5.0-rc.1) builds the commit and deploys it to QA.
+# An rc tag (v1.5.0-rc.1) builds the commit and deploys it to CT.
 on:
   push:
     tags:
@@ -46,10 +46,10 @@ jobs:
           tags: |
             ${{ vars.DOCKERHUB_USERNAME }}/release-tags-demo:${{ github.ref_name }}
 
-  deploy-qa:
+  deploy-ct:
     needs: build
     uses: ./.github/workflows/deploy.yml
     secrets: inherit
     with:
-      environment: qa
+      environment: ct
       tag: ${{ github.ref_name }}

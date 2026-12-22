@@ -1,7 +1,7 @@
-name: Release tag to production
+name: Release tag to prod
 
 # A release tag (v1.5.0) on a commit that already has an rc tag promotes that rc
-# image. Nothing is rebuilt: production runs exactly what QA tested.
+# image. Nothing is rebuilt: prod runs exactly what QA tested in CT.
 on:
   push:
     tags:
@@ -30,7 +30,7 @@ jobs:
         run: |
           rc=$(git tag --points-at "$GITHUB_SHA" --list "${GITHUB_REF_NAME}-rc.*" | sort -V | tail -n1)
           if [ -z "$rc" ]; then
-            echo "::error::No ${GITHUB_REF_NAME}-rc.* tag on this commit. Tag an rc first and test it in QA."
+            echo "::error::No ${GITHUB_REF_NAME}-rc.* tag on this commit. Tag an rc first and test it in CT."
             exit 1
           fi
           echo "rc=$rc" >> "$GITHUB_OUTPUT"
@@ -49,10 +49,10 @@ jobs:
           docker buildx imagetools create \
             -t "$IMAGE:$GITHUB_REF_NAME" -t "$IMAGE:latest" "$IMAGE:$RC"
 
-  deploy-production:
+  deploy-prod:
     needs: promote
     uses: ./.github/workflows/deploy.yml
     secrets: inherit
     with:
-      environment: production
+      environment: prod
       tag: ${{ github.ref_name }}

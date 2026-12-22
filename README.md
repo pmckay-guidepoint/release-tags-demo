@@ -1,23 +1,23 @@
 # release-tags-demo
 
-A small demo of releasing with tags instead of release branches. Devs merge to `main`. QA creates an rc tag to test a commit in QA, then a release tag on the same commit to ship it. GitHub Actions builds the image, pushes it to a personal Docker Hub account and runs it in a container.
+A small demo of releasing with tags instead of release branches. Devs merge to `main`. QA creates an rc tag to test a commit in CT, then a release tag on the same commit to ship it. GitHub Actions builds the image, pushes it to a personal Docker Hub account and runs it in a container.
 
 ```
 PR -> main            CI: tests + image build (nothing pushed)
-v1.5.0-rc.1           build, push image, deploy to QA     (container demo-qa, port 8081)
-v1.5.0                promote the rc image, deploy to prod (container demo-production, port 8082)
-Run "Roll back production" with v1.4.0 to go back
+v1.5.0-rc.1           build, push image, deploy to CT     (container demo-ct, port 8081)
+v1.5.0                promote the rc image, deploy to prod (container demo-prod, port 8082)
+Run "Roll back prod" with v1.4.0 to go back
 ```
 
 | Workflow | Trigger | What it does |
 |---|---|---|
 | `ci.yml` | PR, push to `main` | Unit tests and a Docker build, no push |
-| `rc.yml` | tag `v*.*.*-rc.*` | Checks the commit is on `main`, tests, builds and pushes `user/release-tags-demo:<tag>`, deploys to QA |
-| `release.yml` | tag `v*.*.*` (not rc) | Checks the commit is on `main` and has a matching rc tag, retags that rc image as the release (no rebuild), deploys to production |
-| `rollback.yml` | manual | Redeploys an earlier release tag to production |
+| `rc.yml` | tag `v*.*.*-rc.*` | Checks the commit is on `main`, tests, builds and pushes `user/release-tags-demo:<tag>`, deploys to CT |
+| `release.yml` | tag `v*.*.*` (not rc) | Checks the commit is on `main` and has a matching rc tag, retags that rc image as the release (no rebuild), deploys to prod |
+| `rollback.yml` | manual | Redeploys an earlier release tag to prod |
 | `deploy.yml` | called by the three above | Runs the container on the self-hosted runner |
 
-The release workflow fails if the commit has no `<release>-rc.*` tag. That is what guarantees production runs the image QA tested.
+The release workflow fails if the commit has no `<release>-rc.*` tag. That is what guarantees prod runs the image QA tested in CT.
 
 ## One-time setup
 
@@ -25,7 +25,7 @@ The release workflow fails if the commit has no `<release>-rc.*` tag. That is wh
 2. **Repository settings** (Settings, Secrets and variables, Actions):
    - Variable `DOCKERHUB_USERNAME`: your Docker Hub username.
    - Secret `DOCKERHUB_TOKEN`: the token from step 1.
-3. **Environments.** Create `qa` and `production` (Settings, Environments). On `production` you can add yourself as a required reviewer so each release waits for approval.
+3. **Environments.** Create `ct` and `prod` (Settings, Environments). On `prod` you can add yourself as a required reviewer so each release waits for approval.
 4. **Self-hosted runner** on the machine with Docker (Settings, Actions, Runners, New self-hosted runner). Give it the label `demo` when you run `config.sh` (`--labels demo`). The runner's user must be able to run `docker` and `curl`. The repo is private, which is what makes a self-hosted runner safe to use here. Do not use one on a public repo.
 
 The containers listen on `127.0.0.1` only, so nothing is exposed to the network.
@@ -35,8 +35,8 @@ The containers listen on `127.0.0.1` only, so nothing is exposed to the network.
 ```bash
 # After a PR has merged to main:
 git switch main && git pull
-git tag v1.0.0-rc.1 && git push origin v1.0.0-rc.1     # deploys to QA
-curl localhost:8081/                                     # {"version": "v1.0.0-rc.1", "environment": "qa", ...}
+git tag v1.0.0-rc.1 && git push origin v1.0.0-rc.1     # deploys to CT
+curl localhost:8081/                                     # {"version": "v1.0.0-rc.1", "environment": "ct", ...}
 
 git tag v1.0.0 && git push origin v1.0.0                 # promotes the same image to prod
 curl localhost:8082/
@@ -48,7 +48,7 @@ If QA rejects an rc, fix forward on `main` and create `v1.0.0-rc.2`. Never move 
 
 ## Rollback
 
-Actions, "Roll back production", Run workflow, enter an earlier release tag such as `v1.0.0`. The workflow redeploys that image. The bad tag stays as the record of what was released.
+Actions, "Roll back prod", Run workflow, enter an earlier release tag such as `v1.0.0`. The workflow redeploys that image. The bad tag stays as the record of what was released.
 
 ## Run it locally
 
