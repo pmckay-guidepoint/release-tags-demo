@@ -35,6 +35,7 @@ class ServerTest(unittest.TestCase):
         self.assertEqual(body["version"], "v1.5.0")
         self.assertEqual(body["commit"], "abc1234")
         self.assertEqual(body["environment"], "qa")
+        self.assertEqual(body["started_at"], server.STARTED_AT)
 
     def test_unknown_path_is_404(self):
         with self.assertRaises(urllib.error.HTTPError) as ctx:
