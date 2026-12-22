@@ -15,13 +15,30 @@ permissions:
 jobs:
   check:
     runs-on: ubuntu-latest
+    outputs:
+      rc: ${{ steps.rc.outputs.rc }}
     steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
       - name: Only release tags can be rolled back to
         env:
           TAG: ${{ inputs.tag }}
         run: |
           [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] \
             || { echo "::error::'$TAG' is not a release tag like v1.4.0"; exit 1; }
+
+      - name: Find the rc build behind the release
+        id: rc
+        env:
+          TAG: ${{ inputs.tag }}
+        run: |
+          sha=$(git rev-list -n1 "refs/tags/$TAG") \
+            || { echo "::error::Tag $TAG not found"; exit 1; }
+          rc=$(git tag --points-at "$sha" --list "${TAG}-rc.*" | sort -V | tail -n1)
+          [ -n "$rc" ] || { echo "::error::No rc tag found for $TAG"; exit 1; }
+          echo "rc=$rc" >> "$GITHUB_OUTPUT"
 
   rollback:
     needs: check
@@ -30,3 +47,4 @@ jobs:
     with:
       environment: prod
       tag: ${{ inputs.tag }}
+      expect_version: ${{ needs.check.outputs.rc }}

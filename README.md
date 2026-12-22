@@ -15,7 +15,7 @@ Run "Roll back prod" with v1.4.0 to go back
 | `rc.yml` | tag `v*.*.*-rc.*` | Checks the commit is on `main` and that `lint`, `test` and `security` passed on it, tests, builds and pushes `user/release-tags-demo:<tag>` (linux/amd64), deploys to CT |
 | `release.yml` | tag `v*.*.*` (not rc) | Checks the commit is on `main` and has a matching rc tag, retags that rc image as the release (no rebuild), deploys to prod |
 | `rollback.yml` | manual | Redeploys an earlier release tag to prod |
-| `deploy.yml` | called by the three above | Calls the Render deploy hook with the image, then waits until the service reports that version |
+| `deploy.yml` | called by the three above | Calls the Render deploy hook with the image, then waits until the service reports the expected version. A promoted release is the rc build, so prod reports the rc tag (`v1.0.1-rc.1` for `v1.0.1`) |
 
 The release workflow fails if the commit has no `<release>-rc.*` tag. That is what guarantees prod runs the image QA tested in CT.
 

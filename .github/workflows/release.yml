@@ -14,6 +14,8 @@ permissions:
 jobs:
   promote:
     runs-on: ubuntu-latest
+    outputs:
+      rc: ${{ steps.rc.outputs.rc }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -56,3 +58,5 @@ jobs:
     with:
       environment: prod
       tag: ${{ github.ref_name }}
+      # The promoted image is the rc build, so it still reports the rc tag.
+      expect_version: ${{ needs.promote.outputs.rc }}
