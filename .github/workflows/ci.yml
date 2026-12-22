@@ -27,7 +27,7 @@ jobs:
           ruff check .
           ruff format --check .
       - name: Hadolint (Dockerfile)
-        uses: hadolint/hadolint-action@v3.1.0
+        uses: hadolint/hadolint-action@v3.3.0
         with:
           dockerfile: Dockerfile
 
@@ -55,7 +55,7 @@ jobs:
           pip install bandit==1.9.4
           bandit -q -r app -x app/test_server.py,app/test_demo_gate.py
       - name: "Trivy: source (vulnerabilities, secrets, misconfiguration)"
-        uses: aquasecurity/trivy-action@0.28.0
+        uses: aquasecurity/trivy-action@v0.36.0
         with:
           scan-type: fs
           scanners: vuln,secret,misconfig
@@ -65,7 +65,7 @@ jobs:
       - name: Build the image
         run: docker build -t release-tags-demo:scan .
       - name: "Trivy: image"
-        uses: aquasecurity/trivy-action@0.28.0
+        uses: aquasecurity/trivy-action@v0.36.0
         with:
           scan-type: image
           image-ref: release-tags-demo:scan
