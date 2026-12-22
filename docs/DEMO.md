@@ -14,7 +14,7 @@ Rulesets make them required, so a PR can't merge until all three pass.
 The rules are checked in as JSON so they can be imported:
 Settings, Rules, Rulesets, New ruleset, Import a ruleset.
 
-- `.github/rulesets/main-protection.json`: changes to `main` go through a PR, branches must be up to date, conversations must be resolved, and `lint`, `test` and `security` must pass. No deleting or force-pushing `main`.
+- `.github/rulesets/main-protection.json`: changes to `main` go through a PR, history must stay linear (squash or rebase merges only, no merge commits), branches must be up to date, conversations must be resolved, and `lint`, `test` and `security` must pass. No deleting or force-pushing `main`.
 - `.github/rulesets/tag-protection.json`: tags matching `v*` can't be moved or deleted.
 
 Or from the command line:
